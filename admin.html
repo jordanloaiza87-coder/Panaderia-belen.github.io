@@ -712,6 +712,11 @@
             const agregarKilos = porKilo && !!idProductoEditando;   // al editar por kilo solo se suman kilos
             const stockTexto = document.getElementById('prod-stock').value.trim().replace(',', '.');
             const stockNumero = stockTexto === '' && agregarKilos ? 0 : Number(stockTexto);
+            if (porKilo && stockNumero > MAX_KILOS) {
+                alert("El máximo es 99 kilos por vez.");
+                document.getElementById('prod-stock').focus();
+                return;
+            }
             if ((stockTexto === '' && !agregarKilos) || !Number.isFinite(stockNumero) || stockNumero < 0) {
                 alert(porKilo
                     ? "Es obligatorio indicar cuántos kilos hay (por ejemplo 12 o 2.5)."
@@ -1339,6 +1344,29 @@
         soloNumeros(document.getElementById('prod-stock'), true);
         soloNumeros(document.getElementById('prod-precio'), false);
 
+        // Kilos: como máximo 99 kg. Si escribes un tercer número, el punto decimal se pone solo (125 -> 12.5)
+        const MAX_KILOS = 99.999;
+        function formatearKilos(texto) {
+            const v = String(texto).replace(',', '.').replace(/[^0-9.]/g, '');
+            const punto = v.indexOf('.');
+            if (punto !== -1) {
+                const entero = v.slice(0, punto).slice(0, 2);
+                const decimales = v.slice(punto + 1).replace(/\./g, '').slice(0, 3);
+                return entero + '.' + decimales;
+            }
+            if (v.length > 2) return v.slice(0, 2) + '.' + v.slice(2, 5);
+            return v;
+        }
+        function soloKilos(input, activo) {
+            if (!input) return;
+            input.addEventListener('input', () => {
+                if (!activo()) return;
+                const v = formatearKilos(input.value);
+                if (v !== input.value) input.value = v;
+            });
+        }
+        soloKilos(document.getElementById('prod-stock'), () => document.getElementById('prod-por-kilo').checked);
+
         // "Se vende por kilo" cambia el formulario: precio por kilo y kilos en vez de unidades.
         // Al editar un producto por kilo, los kilos guardados no se cambian: solo se suman kilos nuevos.
         function actualizarModoKilo() {
@@ -1355,12 +1383,12 @@
                 const actual = prod && prod.stock !== undefined && prod.stock !== null && prod.stock !== '' ? Number(prod.stock) : 0;
                 campoStock.value = '';
                 campoStock.required = false;
-                campoStock.placeholder = 'Kilos a agregar (ej: 2.5)';
+                campoStock.placeholder = 'Kilos a agregar (ej: 2.5, máximo 99)';
                 info.textContent = `Kilos guardados: ${actual} kg. No se pueden cambiar aquí; escribe solo cuántos kilos llegaron y se sumarán.`;
                 info.style.display = 'block';
             } else if (porKilo) {
                 campoStock.required = true;
-                campoStock.placeholder = 'Kilos disponibles (obligatorio, ej: 12.5)';
+                campoStock.placeholder = 'Kilos disponibles (obligatorio, máximo 99, ej: 12.5)';
             } else {
                 campoStock.required = true;
                 campoStock.placeholder = 'Stock: cantidad disponible (obligatorio)';
@@ -1370,7 +1398,11 @@
                 }
             }
         }
-        document.getElementById('prod-por-kilo').addEventListener('change', actualizarModoKilo);
+        document.getElementById('prod-por-kilo').addEventListener('change', () => {
+            const campo = document.getElementById('prod-stock');
+            if (document.getElementById('prod-por-kilo').checked && campo.value) campo.value = formatearKilos(campo.value);
+            actualizarModoKilo();
+        });
         soloNumeros(document.getElementById('stock-cantidad'), true);
 
         // ==========================================
@@ -1473,6 +1505,7 @@
             document.querySelectorAll('.stock-tipo').forEach(b => b.classList.toggle('activo', b.dataset.tipo === tipo));
             const kilo = productoStock && productoStock.ventaPorPeso ? ' (kg)' : '';
             document.getElementById('stock-etiqueta').textContent = tipo === 'ingreso' ? `Cantidad que llegó${kilo}` : `Cantidad real contada${kilo}`;
+            stockCantidad.placeholder = productoStock && productoStock.ventaPorPeso ? 'kg (máximo 99)' : '0';
             previsualizarStock();
         }
 
@@ -1490,6 +1523,7 @@
             const cant = numeroStock(stockCantidad.value);
             if (!prod) return;
             if (cant === null || cant < 0) { avisoStock('Escribe una cantidad válida.', '#d32f2f'); return; }
+            if (prod.ventaPorPeso && cant > MAX_KILOS) { avisoStock('El máximo es 99 kilos por vez.', '#d32f2f'); return; }
             const actual = numeroStock(prod.stock);
             const btn = document.getElementById('btn-guardar-stock');
             btn.disabled = true;
@@ -1538,6 +1572,7 @@
             if (prod) abrirFichaStock(prod);
         });
         document.querySelectorAll('.stock-tipo').forEach(b => b.addEventListener('click', () => elegirTipoStock(b.dataset.tipo)));
+        soloKilos(stockCantidad, () => !!(productoStock && productoStock.ventaPorPeso));
         stockCantidad.addEventListener('input', previsualizarStock);
         stockCantidad.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); guardarStock(); } });
         document.getElementById('btn-guardar-stock').addEventListener('click', guardarStock);
