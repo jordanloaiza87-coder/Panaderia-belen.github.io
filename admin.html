@@ -1293,6 +1293,22 @@
             });
         }
 
+
+        // Los campos de stock solo aceptan números (y un punto/coma decimal para productos por kilo)
+        function soloNumeros(input, conDecimales) {
+            if (!input) return;
+            input.addEventListener('input', () => {
+                let v = input.value.replace(',', '.').replace(conDecimales ? /[^0-9.]/g : /[^0-9]/g, '');
+                if (conDecimales) {
+                    const i = v.indexOf('.');
+                    if (i !== -1) v = v.slice(0, i + 1) + v.slice(i + 1).replace(/\./g, '').slice(0, 3);
+                }
+                if (v !== input.value) input.value = v;
+            });
+        }
+        soloNumeros(document.getElementById('prod-stock'), true);
+        soloNumeros(document.getElementById('stock-cantidad'), true);
+
         // ==========================================
         // AGREGAR STOCK CON EL CELULAR
         // (mismo campo "stock" que usa el punto de venta Caja Belén)

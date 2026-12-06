@@ -86,7 +86,7 @@
                 <form id="form-producto" style="display: flex; flex-wrap: wrap; gap: 12px;">
                     <input type="text" id="prod-nombre" class="admin-input" placeholder="Nombre (ej: Torta Tres Leches)" required>
                     <input type="text" id="prod-precio" class="admin-input" placeholder="Precio (escribe solo el número, ej: 15000)" required style="font-weight: bold; color: #e65100;">
-                    <input type="number" id="prod-stock" class="admin-input" placeholder="Stock disponible (ej: 5)" required>
+                    <input type="text" id="prod-stock" class="admin-input" inputmode="numeric" pattern="[0-9]*" placeholder="Stock disponible (ej: 5)" required>
                     <input type="text" id="prod-desc" class="admin-input" placeholder="Descripción breve" required>
 
                     <select id="prod-categoria" class="admin-input" required>
@@ -369,7 +369,7 @@
                     nombre: document.getElementById('prod-nombre').value.trim(),
                     precio: precioConSimbolo,
                     descripcion: document.getElementById('prod-desc').value.trim(),
-                    stock: document.getElementById('prod-stock').value,
+                    stock: Number(document.getElementById('prod-stock').value) || 0,
                     imagen: urlImagenFinal,
                     categoria: document.getElementById('prod-categoria').value
                 };
@@ -556,6 +556,20 @@
         if (buscadorAdminTortas) {
             buscadorAdminTortas.addEventListener('input', filtrarPasteleriaAdmin);
         }
+
+        // Los campos de stock solo aceptan números (y un punto/coma decimal para productos por kilo)
+        function soloNumeros(input, conDecimales) {
+            if (!input) return;
+            input.addEventListener('input', () => {
+                let v = input.value.replace(',', '.').replace(conDecimales ? /[^0-9.]/g : /[^0-9]/g, '');
+                if (conDecimales) {
+                    const i = v.indexOf('.');
+                    if (i !== -1) v = v.slice(0, i + 1) + v.slice(i + 1).replace(/\./g, '').slice(0, 3);
+                }
+                if (v !== input.value) input.value = v;
+            });
+        }
+        soloNumeros(document.getElementById('prod-stock'), false);
     </script>
 </body>
 </html>
