@@ -1,10 +1,9 @@
-const STATIC_CACHE = 'panaderia-belen-static-v15';
+const STATIC_CACHE = 'panaderia-belen-static-v16';
 const IMAGE_CACHE = 'panaderia-belen-fotos-v2';
 
 const ASSETS_TO_CACHE = [
     './',
     './index.html',
-    './tortas.html',
     './style.css',
     './manifest.json',
     './imagen/logo.png',

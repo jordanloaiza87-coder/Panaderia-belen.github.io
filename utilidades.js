@@ -1,5 +1,5 @@
 /*
- * Utilidades compartidas del catálogo (index.html y tortas.html):
+ * Utilidades compartidas del catálogo (index.html):
  * precios, búsqueda tolerante a errores, fechas y el aviso de "precios al día".
  * Expone window.Belen.
  */

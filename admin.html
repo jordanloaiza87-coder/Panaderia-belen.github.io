@@ -75,10 +75,6 @@
         </div>
 
         <div id="panel-admin">
-            <div style="display: flex; justify-content: flex-end; margin-bottom: 12px;">
-                <a href="admin_tortas.html" style="background: linear-gradient(135deg, #ff9800, #e65100); color: white; text-decoration: none; padding: 9px 16px; border-radius: 10px; font-weight: bold; font-size: 0.92rem; box-shadow: 0 3px 8px rgba(230,81,0,0.25);">Ir a Admin Pastelería →</a>
-            </div>
-
             <!-- FORMULARIO DE PRODUCTOS (MINIMIZABLE) -->
             <details id="seccion-form-producto" class="admin-card" style="background: #fff8e1; border: 2px solid #ffb74d;">
                 <summary style="color: #e65100;">
@@ -295,7 +291,7 @@
 
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-app.js";
-        import { getFirestore, collection, addDoc, getDocs, deleteDoc, doc, updateDoc, increment, onSnapshot, enableIndexedDbPersistence } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-firestore.js";
+        import { getFirestore, collection, addDoc, getDocs, deleteDoc, doc, updateDoc, increment, onSnapshot, enableIndexedDbPersistence, query, where } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-firestore.js";
         import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-auth.js";
 
         const firebaseConfig = {
@@ -482,6 +478,7 @@
         // LÓGICA DEL GESTOR DE CATEGORÍAS (CRUD)
         // ==========================================
         let nombreCategoriaAntiguo = "";
+        const CATEGORIAS_PASTELERIA = ["TORTAS", "KUCHEN", "EMPANADAS", "COSAS DULCES"];
 
         async function cargarCategorias() {
             const querySnapshot = await getDocs(collection(db, "categorias"));
@@ -491,6 +488,22 @@
                     categorias.push({ id: docSnap.id, nombre: docSnap.data().nombre.trim().toUpperCase() });
                 }
             });
+
+            // Pastelería ahora vive en el admin principal: si sus categorías tienen productos
+            // pero no están en la lista de categorías, se agregan una sola vez.
+            const faltanPasteleria = CATEGORIAS_PASTELERIA.filter(n => !categorias.some(c => c.nombre === n));
+            if (faltanPasteleria.length) {
+                try {
+                    const conProductos = await getDocs(query(collection(db, "productos"), where("categoria", "in", faltanPasteleria)));
+                    const usadas = new Set();
+                    conProductos.forEach(d => usadas.add((d.data().categoria || '').trim().toUpperCase()));
+                    for (const nombre of faltanPasteleria) {
+                        if (!usadas.has(nombre)) continue;
+                        const ref = await addDoc(collection(db, "categorias"), { nombre });
+                        categorias.push({ id: ref.id, nombre });
+                    }
+                } catch (e) { console.error("No se pudieron agregar las categorías de pastelería:", e); }
+            }
 
             categorias.sort((a, b) => a.nombre.localeCompare(b.nombre));
 

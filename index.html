@@ -47,11 +47,6 @@
     </header>
 
     <div class="container">
-        <a href="tortas.html" class="banner-pasteleria">
-            <span class="banner-label"><span class="banner-icon" aria-hidden="true">🎂</span>Catálogo de Pastelería y Tortas</span>
-            <span class="banner-arrow">Ver todo →</span>
-        </a>
-
         <div class="sticky-controls">
             <div class="search-wrapper">
                 <input type="search" id="buscador-productos" class="search-input" placeholder="Buscar pan, bebidas, lácteos o código...">
@@ -198,8 +193,8 @@
 
         let categoriaActiva = "TODAS";
         let productosActuales = [];
-        const CACHE_KEY = "panaderia_belen_catalogo_v1";
-        const categoriasExcluidas = ["TORTAS", "KUCHEN", "EMPANADAS", "COSAS DULCES"];
+        const CACHE_KEY = "panaderia_belen_catalogo_v2";
+        const categoriasExcluidas = [];   // pastelería ahora se muestra aquí mismo
 
         const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
         const codigosDe = (data) => Array.isArray(data.codigos) ? data.codigos : (data.codigo ? [data.codigo] : []);
