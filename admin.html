@@ -95,7 +95,6 @@
                         <input type="checkbox" id="prod-por-kilo" style="width: 20px; height: 20px; accent-color: #ef6c00;">
                         Se vende por kilo (el precio y el stock son por kilo)
                     </label>
-                    <input type="text" id="prod-plu" class="admin-input" inputmode="numeric" maxlength="6" placeholder="Código de balanza PLU (opcional)" title="Solo si usan balanza etiquetadora: el código del producto que imprime la balanza.">
                     <input type="text" id="prod-desc" class="admin-input" placeholder="Descripción breve" required>
 
                     <select id="prod-categoria" class="admin-input" required>
@@ -774,9 +773,8 @@
                 } else {
                     datosProducto.stock = Math.round(stockNumero * 1000) / 1000;
                 }
-                // Datos que usa la caja: venta por kilo y código de balanza
+                // Dato que usa la caja: si se vende por kilo
                 datosProducto.ventaPorPeso = document.getElementById('prod-por-kilo').checked;
-                datosProducto.plu = document.getElementById('prod-plu').value.replace(/[^0-9]/g, '');
 
                 // Si cambió el precio, se guarda la fecha para avisar a los empleados en el catálogo
                 if (idProductoEditando && precioSoloNumeros(precioConSimbolo) !== precioSoloNumeros(precioAnteriorEditando)) {
@@ -880,7 +878,6 @@
                         document.getElementById('prod-desc').value = data.descripcion || '';
                         document.getElementById('prod-stock').value = (prodObj.stock === undefined || prodObj.stock === null) ? '' : prodObj.stock;
                         document.getElementById('prod-por-kilo').checked = !!prodObj.ventaPorPeso;
-                        document.getElementById('prod-plu').value = prodObj.plu || '';
                         document.getElementById('prod-categoria').value = data.categoria;
 
                         urlImagenActual = data.imagen;
@@ -1374,7 +1371,6 @@
             }
         }
         document.getElementById('prod-por-kilo').addEventListener('change', actualizarModoKilo);
-        soloNumeros(document.getElementById('prod-plu'), false);
         soloNumeros(document.getElementById('stock-cantidad'), true);
 
         // ==========================================
