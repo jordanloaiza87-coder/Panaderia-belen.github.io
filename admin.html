@@ -88,8 +88,9 @@
 
                 <form id="form-producto" style="display: flex; flex-wrap: wrap; gap: 12px;">
                     <input type="text" id="prod-nombre" class="admin-input" placeholder="Nombre del producto (ej: Hallulla)" required>
-                    <input type="text" id="prod-precio" class="admin-input" placeholder="Precio (escribe solo el número, ej: 1500)" required style="font-weight: bold; color: #e65100;">
+                    <input type="text" id="prod-precio" class="admin-input" inputmode="numeric" placeholder="Precio (escribe solo el número, ej: 1500)" required style="font-weight: bold; color: #e65100;">
                     <input type="text" id="prod-stock" class="admin-input" inputmode="decimal" placeholder="Stock: cantidad disponible (obligatorio)" title="Cantidad disponible del producto (en kilos si se vende por peso)." required style="font-weight: bold; color: #00695c;">
+                    <div id="prod-stock-info" style="display: none; flex: 1; min-width: 100%; background: #e0f2f1; border: 1.5px solid #80cbc4; color: #004d40; border-radius: 10px; padding: 10px 12px; font-weight: bold; font-size: 14px;"></div>
                     <label style="flex: 1; min-width: 220px; display: flex; align-items: center; gap: 10px; background: white; border: 1.5px solid #e0d6cc; border-radius: 10px; padding: 10px 12px; font-weight: bold; color: #5d4037; cursor: pointer;">
                         <input type="checkbox" id="prod-por-kilo" style="width: 20px; height: 20px; accent-color: #ef6c00;">
                         Se vende por kilo (el precio y el stock son por kilo)
@@ -684,6 +685,7 @@
         // --- LÓGICA DE FORMULARIO ---
         function resetearFormulario() {
             formulario.reset();
+            setTimeout(actualizarModoKilo, 0);
             idProductoEditando = null;
             precioAnteriorEditando = null;
             urlImagenActual = "";
@@ -706,11 +708,15 @@
                 return;
             }
 
-            // Stock obligatorio (mismo campo que usa el punto de venta)
+            // Stock (mismo campo que usa el punto de venta)
+            const porKilo = document.getElementById('prod-por-kilo').checked;
+            const agregarKilos = porKilo && !!idProductoEditando;   // al editar por kilo solo se suman kilos
             const stockTexto = document.getElementById('prod-stock').value.trim().replace(',', '.');
-            const stockNumero = Number(stockTexto);
-            if (stockTexto === '' || !Number.isFinite(stockNumero) || stockNumero < 0) {
-                alert("Es obligatorio indicar el stock del producto (por ejemplo 12, o 2.5 si se vende por kilo).");
+            const stockNumero = stockTexto === '' && agregarKilos ? 0 : Number(stockTexto);
+            if ((stockTexto === '' && !agregarKilos) || !Number.isFinite(stockNumero) || stockNumero < 0) {
+                alert(porKilo
+                    ? "Es obligatorio indicar cuántos kilos hay (por ejemplo 12 o 2.5)."
+                    : "Es obligatorio indicar el stock del producto (por ejemplo 12).");
                 document.getElementById('prod-stock').focus();
                 return;
             }
@@ -754,7 +760,20 @@
                     codigos: codigosFormularioActual
                 };
 
-                datosProducto.stock = Math.round(stockNumero * 1000) / 1000;
+                if (agregarKilos) {
+                    // Los kilos guardados no se pisan: se suman los kilos nuevos
+                    const actual = todosLosProductosAdmin.find(x => x.id === idProductoEditando);
+                    const stockActual = actual ? actual.stock : undefined;
+                    if (stockNumero > 0) {
+                        datosProducto.stock = typeof stockActual === 'number'
+                            ? increment(Math.round(stockNumero * 1000) / 1000)
+                            : Math.round(((Number(stockActual) || 0) + stockNumero) * 1000) / 1000;
+                    } else if (stockActual === undefined || stockActual === null || stockActual === '') {
+                        datosProducto.stock = 0;
+                    }
+                } else {
+                    datosProducto.stock = Math.round(stockNumero * 1000) / 1000;
+                }
                 // Datos que usa la caja: venta por kilo y código de balanza
                 datosProducto.ventaPorPeso = document.getElementById('prod-por-kilo').checked;
                 datosProducto.plu = document.getElementById('prod-plu').value.replace(/[^0-9]/g, '');
@@ -839,7 +858,7 @@
                         </div>
                     `;
 
-                    pintarStockTarjeta(tarjeta.querySelector('.admin-stock'), data.stock);
+                    pintarStockTarjeta(tarjeta.querySelector('.admin-stock'), data.stock, data.ventaPorPeso);
 
                     tarjeta.querySelector('.btn-eliminar').addEventListener('click', async () => {
                         if (confirm(`¿Seguro que deseas eliminar "${data.nombre}"?`)) {
@@ -883,6 +902,7 @@
                         }
 
                         idProductoEditando = docSnap.id;
+                        actualizarModoKilo();
                         btnGuardarForm.innerText = "Actualizar Producto";
                         btnGuardarForm.style.background = "#2196F3";
                         btnCancelarEdicion.style.display = 'block';
@@ -1320,16 +1340,50 @@
             });
         }
         soloNumeros(document.getElementById('prod-stock'), true);
+        soloNumeros(document.getElementById('prod-precio'), false);
+
+        // "Se vende por kilo" cambia el formulario: precio por kilo y kilos en vez de unidades.
+        // Al editar un producto por kilo, los kilos guardados no se cambian: solo se suman kilos nuevos.
+        function actualizarModoKilo() {
+            const porKilo = document.getElementById('prod-por-kilo').checked;
+            const editando = !!idProductoEditando;
+            const campoStock = document.getElementById('prod-stock');
+            const info = document.getElementById('prod-stock-info');
+            const precio = document.getElementById('prod-precio');
+            precio.placeholder = porKilo ? 'Precio por kilo (solo el número, ej: 2600)' : 'Precio (escribe solo el número, ej: 1500)';
+            info.style.display = 'none';
+            campoStock.readOnly = false;
+            if (porKilo && editando) {
+                const prod = todosLosProductosAdmin.find(x => x.id === idProductoEditando);
+                const actual = prod && prod.stock !== undefined && prod.stock !== null && prod.stock !== '' ? Number(prod.stock) : 0;
+                campoStock.value = '';
+                campoStock.required = false;
+                campoStock.placeholder = 'Kilos a agregar (ej: 2.5)';
+                info.textContent = `Kilos guardados: ${actual} kg. No se pueden cambiar aquí; escribe solo cuántos kilos llegaron y se sumarán.`;
+                info.style.display = 'block';
+            } else if (porKilo) {
+                campoStock.required = true;
+                campoStock.placeholder = 'Kilos disponibles (obligatorio, ej: 12.5)';
+            } else {
+                campoStock.required = true;
+                campoStock.placeholder = 'Stock: cantidad disponible (obligatorio)';
+                if (editando) {
+                    const prod = todosLosProductosAdmin.find(x => x.id === idProductoEditando);
+                    if (prod && campoStock.value === '' && prod.stock !== undefined && prod.stock !== null) campoStock.value = prod.stock;
+                }
+            }
+        }
+        document.getElementById('prod-por-kilo').addEventListener('change', actualizarModoKilo);
         soloNumeros(document.getElementById('prod-plu'), false);
         soloNumeros(document.getElementById('stock-cantidad'), true);
 
         // ==========================================
         // STOCK EN VIVO: si la caja vende o alguien cambia el stock, se actualiza solo
         // ==========================================
-        function pintarStockTarjeta(div, stock) {
+        function pintarStockTarjeta(div, stock, porKilo) {
             if (!div) return;
             const sinStock = stock === undefined || stock === null || stock === '';
-            div.textContent = sinStock ? 'Sin stock anotado' : 'Stock: ' + stock;
+            div.textContent = sinStock ? 'Sin stock anotado' : (porKilo ? 'Kilos: ' + stock + ' kg' : 'Stock: ' + stock);
             div.style.color = sinStock ? '#90a4ae' : (Number(stock) <= 0 ? '#c62828' : '#00695c');
         }
 
@@ -1346,7 +1400,7 @@
                 const tarjeta = document.querySelector(`.product-card[data-id="${cambio.doc.id}"]`);
                 if (tarjeta) {
                     const div = tarjeta.querySelector('.admin-stock');
-                    pintarStockTarjeta(div, nuevo.stock);
+                    pintarStockTarjeta(div, nuevo.stock, nuevo.ventaPorPeso);
                     div.classList.remove('stock-cambio'); void div.offsetWidth; div.classList.add('stock-cambio');
                 }
                 if (typeof refrescarFichaStock === 'function') refrescarFichaStock(prod);
