@@ -290,7 +290,7 @@
 
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-app.js";
-        import { getFirestore, collection, addDoc, getDocs, deleteDoc, doc, updateDoc, increment, enableIndexedDbPersistence } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-firestore.js";
+        import { getFirestore, collection, addDoc, getDocs, deleteDoc, doc, updateDoc, increment, onSnapshot, enableIndexedDbPersistence } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-firestore.js";
         import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-auth.js";
 
         const firebaseConfig = {
@@ -815,6 +815,7 @@
                     tarjeta.className = 'product-card';
                     tarjeta.dataset.categoria = catUpper;
                     tarjeta.dataset.codigos = codigosArr.join(' ');
+                    tarjeta.dataset.id = docSnap.id;
                     tarjeta.innerHTML = `
                         <img src="${thumbUrl}" data-original="${data.imagen}" alt="${data.nombre}" loading="lazy" decoding="async" onload="this.classList.add('loaded')" onerror="if(this.src !== this.dataset.original){this.src = this.dataset.original;}">
                         <div class="info">
@@ -822,13 +823,15 @@
                             <h3>${data.nombre}</h3>
                             <p class="price">${precioMostrado}</p>
                             ${codigosArr.length > 0 ? `<div style="font-size:11px; color:#6a1b9a; font-weight:bold; margin-top:4px;">${codigosArr.length} código(s)</div>` : ''}
-                            <div style="font-size:12px; font-weight:bold; margin-top:4px; color:${data.stock === undefined || data.stock === null || data.stock === '' ? '#90a4ae' : (Number(data.stock) <= 0 ? '#c62828' : '#00695c')};">${data.stock === undefined || data.stock === null || data.stock === '' ? 'Sin stock anotado' : 'Stock: ' + data.stock}</div>
+                            <div class="admin-stock" style="font-size:12px; font-weight:bold; margin-top:4px;"></div>
                             <div style="display: flex; gap: 6px; margin-top: 10px; width: 100%;">
                                 <button class="btn-editar" style="background: #2196F3; color: white; border: none; padding: 7px; border-radius: 8px; cursor: pointer; flex: 1; font-weight: bold;">Editar</button>
                                 <button class="btn-eliminar" style="background: #f44336; color: white; border: none; padding: 7px; border-radius: 8px; cursor: pointer; flex: 1; font-weight: bold;">Borrar</button>
                             </div>
                         </div>
                     `;
+
+                    pintarStockTarjeta(tarjeta.querySelector('.admin-stock'), data.stock);
 
                     tarjeta.querySelector('.btn-eliminar').addEventListener('click', async () => {
                         if (confirm(`¿Seguro que deseas eliminar "${data.nombre}"?`)) {
@@ -848,7 +851,7 @@
                         inputPrecio.value = asegurarSimboloPrecio(data.precio);
                         precioAnteriorEditando = data.precio;
                         document.getElementById('prod-desc').value = data.descripcion || '';
-                        document.getElementById('prod-stock').value = (data.stock === undefined || data.stock === null) ? '' : data.stock;
+                        document.getElementById('prod-stock').value = (prodObj.stock === undefined || prodObj.stock === null) ? '' : prodObj.stock;
                         document.getElementById('prod-categoria').value = data.categoria;
 
                         urlImagenActual = data.imagen;
@@ -1310,6 +1313,36 @@
         soloNumeros(document.getElementById('stock-cantidad'), true);
 
         // ==========================================
+        // STOCK EN VIVO: si la caja vende o alguien cambia el stock, se actualiza solo
+        // ==========================================
+        function pintarStockTarjeta(div, stock) {
+            if (!div) return;
+            const sinStock = stock === undefined || stock === null || stock === '';
+            div.textContent = sinStock ? 'Sin stock anotado' : 'Stock: ' + stock;
+            div.style.color = sinStock ? '#90a4ae' : (Number(stock) <= 0 ? '#c62828' : '#00695c');
+        }
+
+        let primeraLecturaStock = true;
+        onSnapshot(collection(db, "productos"), (snap) => {
+            if (primeraLecturaStock) { primeraLecturaStock = false; return; }
+            snap.docChanges().forEach((cambio) => {
+                if (cambio.type !== 'modified') return;
+                const nuevo = cambio.doc.data();
+                const prod = todosLosProductosAdmin.find(p => p.id === cambio.doc.id);
+                if (!prod || prod.stock === nuevo.stock) return;
+                prod.stock = nuevo.stock;
+                prod.ventaPorPeso = nuevo.ventaPorPeso;
+                const tarjeta = document.querySelector(`.product-card[data-id="${cambio.doc.id}"]`);
+                if (tarjeta) {
+                    const div = tarjeta.querySelector('.admin-stock');
+                    pintarStockTarjeta(div, nuevo.stock);
+                    div.classList.remove('stock-cambio'); void div.offsetWidth; div.classList.add('stock-cambio');
+                }
+                if (typeof refrescarFichaStock === 'function') refrescarFichaStock(prod);
+            });
+        }, (err) => console.warn('Stock en vivo:', err.code || err));
+
+        // ==========================================
         // AGREGAR STOCK CON EL CELULAR
         // (mismo campo "stock" que usa el punto de venta Caja Belén)
         // ==========================================
@@ -1366,6 +1399,12 @@
             avisoStock('');
             stockFicha.scrollIntoView({ behavior: 'smooth', block: 'center' });
             setTimeout(() => stockCantidad.focus(), 300);
+        }
+
+        function refrescarFichaStock(prod) {
+            if (!productoStock || productoStock.id !== prod.id) return;
+            document.getElementById('stock-ficha-actual').textContent = 'Stock actual: ' + textoStock(prod, numeroStock(prod.stock)) + ' (actualizado en vivo)';
+            previsualizarStock();
         }
 
         function elegirTipoStock(tipo) {

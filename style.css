@@ -1957,6 +1957,10 @@ header::after {
 .stock-recientes { display: flex; flex-direction: column; gap: 4px; font-size: 0.88rem; color: #37474f; }
 .stock-recientes div { background: white; border-radius: 8px; padding: 6px 10px; border-left: 3px solid #26a69a; }
 
+/* Destello cuando el stock cambia en vivo */
+.stock-cambio { animation: stockCambio 1.6s ease-out; border-radius: 6px; }
+@keyframes stockCambio { 0%, 30% { background: #fff59d; } 100% { background: transparent; } }
+
 /* ============ TARJETAS DE ADMIN ============ */
 .assign-grid {
     display: grid;
