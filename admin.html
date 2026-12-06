@@ -178,6 +178,50 @@
                 </div>
             </details>
 
+            <!-- AGREGAR STOCK CON EL CELULAR (MINIMIZABLE) -->
+            <details id="seccion-stock" class="admin-card" style="background: #e0f2f1; border: 2px solid #4db6ac;">
+                <summary style="color: #00695c;">
+                    <span>Agregar Stock (escanear con el celular)</span>
+                    <span class="toggle-badge" style="color: #00695c;"></span>
+                </summary>
+
+                <p style="margin: 0 0 12px 0; font-size: 14px; color: #004d40;">
+                    Cuando llega mercadería, escanea el producto con la cámara (o búscalo por nombre) y anota cuánto llegó.
+                    El stock se guarda en la misma base que usa la caja, así que se ve al instante en el punto de venta.
+                </p>
+
+                <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px;">
+                    <button type="button" id="btn-escanear-stock" style="flex: 1; min-width: 200px; padding: 13px 16px; border-radius: 10px; border: none; background: #00796b; color: white; font-weight: bold; font-size: 16px; cursor: pointer; box-shadow: 0 4px 10px rgba(0,121,107,0.25);">Escanear producto</button>
+                    <input type="search" id="stock-buscar" class="admin-input" placeholder="...o busca por nombre" style="flex: 1; min-width: 200px;">
+                </div>
+                <div id="stock-resultados" class="stock-resultados"></div>
+
+                <div id="stock-ficha" class="stock-ficha" style="display: none;">
+                    <div class="stock-ficha-cabecera">
+                        <img id="stock-ficha-img" src="" alt="">
+                        <div>
+                            <div id="stock-ficha-nombre" class="stock-ficha-nombre"></div>
+                            <div id="stock-ficha-precio" class="stock-ficha-precio"></div>
+                            <div id="stock-ficha-actual" class="stock-ficha-actual"></div>
+                        </div>
+                    </div>
+                    <div class="stock-tipos">
+                        <button type="button" class="stock-tipo activo" data-tipo="ingreso">Ingreso<small>Llegó mercadería</small></button>
+                        <button type="button" class="stock-tipo" data-tipo="ajuste">Ajustar<small>Corregir el conteo</small></button>
+                    </div>
+                    <label id="stock-etiqueta" for="stock-cantidad" class="stock-etiqueta">Cantidad que llegó</label>
+                    <input type="text" id="stock-cantidad" class="admin-input" inputmode="decimal" placeholder="0" style="width: 100%; font-size: 22px; font-weight: bold;">
+                    <p id="stock-resultado" class="stock-resultado"></p>
+                    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                        <button type="button" id="btn-guardar-stock" style="flex: 2; min-width: 160px; padding: 13px; border-radius: 10px; border: none; background: linear-gradient(135deg, #26a69a, #00796b); color: white; font-weight: bold; font-size: 16px; cursor: pointer;">Guardar stock</button>
+                        <button type="button" id="btn-cancelar-stock" style="flex: 1; min-width: 110px; padding: 13px; border-radius: 10px; border: 2px solid #b2dfdb; background: white; color: #00695c; font-weight: bold; font-size: 15px; cursor: pointer;">Cancelar</button>
+                    </div>
+                </div>
+
+                <p id="stock-mensaje" class="stock-mensaje"></p>
+                <div id="stock-recientes" class="stock-recientes"></div>
+            </details>
+
             <!-- HISTORIAL DE CAMBIOS (MINIMIZABLE) -->
             <details class="admin-card" style="background: #e3f2fd; border: 2px solid #64b5f6;">
                 <summary style="color: #1565c0;">
@@ -245,7 +289,7 @@
 
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-app.js";
-        import { getFirestore, collection, addDoc, getDocs, deleteDoc, doc, updateDoc, enableIndexedDbPersistence } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-firestore.js";
+        import { getFirestore, collection, addDoc, getDocs, deleteDoc, doc, updateDoc, increment, enableIndexedDbPersistence } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-firestore.js";
         import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-auth.js";
 
         const firebaseConfig = {
@@ -1104,6 +1148,18 @@
             reproducirBeep();
             await detenerCamara();
 
+            if (modoEscaneoActual === "STOCK") {
+                scannerModal.style.display = 'none';
+                const prodStock = buscarProductoPorCodigo(codigoLimpio);
+                if (prodStock) {
+                    abrirFichaStock(prodStock);
+                } else {
+                    avisoStock('El código ' + codigoLimpio + ' no está registrado. Asígnalo en "Asignar Código QR / Barra" y vuelve a escanear.', '#d32f2f');
+                    document.getElementById('seccion-stock').scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+                return;
+            }
+
             if (modoEscaneoActual === "BUSCAR") {
                 scannerModal.style.display = 'none';
                 if (buscadorAdmin) {
@@ -1222,6 +1278,154 @@
                 iniciarCamaraEscaneo();
             });
         }
+
+        // ==========================================
+        // AGREGAR STOCK CON EL CELULAR
+        // (mismo campo "stock" que usa el punto de venta Caja Belén)
+        // ==========================================
+        const stockBuscar = document.getElementById('stock-buscar');
+        const stockResultados = document.getElementById('stock-resultados');
+        const stockFicha = document.getElementById('stock-ficha');
+        const stockCantidad = document.getElementById('stock-cantidad');
+        const stockMensaje = document.getElementById('stock-mensaje');
+        let productoStock = null;
+        let tipoStock = 'ingreso';
+        const recientesStock = [];
+
+        const numeroStock = (v) => {
+            if (v === '' || v === null || v === undefined) return null;
+            const n = Number(String(v).replace(',', '.'));
+            return Number.isFinite(n) ? n : null;
+        };
+        const redondear3 = (n) => Math.round(n * 1000) / 1000;
+        const textoStock = (p, n) => n === null ? 'sin control de stock' : (p.ventaPorPeso ? `${n} kg` : `${n} u`);
+
+        function avisoStock(texto, color) {
+            stockMensaje.textContent = texto;
+            stockMensaje.style.color = color || '#00695c';
+        }
+
+        function buscarProductoPorCodigo(codigo) {
+            const c = String(codigo).trim().toLowerCase();
+            return todosLosProductosAdmin.find(p => (p.codigos || []).some(x => String(x).trim().toLowerCase() === c));
+        }
+
+        function pintarResultadosStock() {
+            const q = normalizarTexto(stockBuscar.value);
+            if (!q) { stockResultados.innerHTML = ''; return; }
+            const lista = todosLosProductosAdmin
+                .filter(p => normalizarTexto(`${p.nombre} ${p.categoria} ${(p.codigos || []).join(' ')}`).includes(q))
+                .slice(0, 12);
+            stockResultados.innerHTML = lista.length
+                ? lista.map(p => `<button type="button" class="stock-opcion" data-id="${p.id}"><span>${p.nombre}</span><small>${textoStock(p, numeroStock(p.stock))}</small></button>`).join('')
+                : '<p style="margin: 6px 0; color: #666;">No hay productos con ese nombre.</p>';
+        }
+
+        function abrirFichaStock(prod) {
+            productoStock = prod;
+            const actual = numeroStock(prod.stock);
+            document.getElementById('stock-ficha-img').src = obtenerUrlOptimizada(prod.imagen, 150);
+            document.getElementById('stock-ficha-nombre').textContent = prod.nombre;
+            document.getElementById('stock-ficha-precio').textContent = asegurarSimboloPrecio(prod.precio) + (prod.ventaPorPeso ? ' por kilo' : '');
+            document.getElementById('stock-ficha-actual').textContent = 'Stock actual: ' + textoStock(prod, actual);
+            stockCantidad.value = '';
+            elegirTipoStock(actual === null ? 'ajuste' : 'ingreso');
+            stockFicha.style.display = 'block';
+            stockResultados.innerHTML = '';
+            stockBuscar.value = '';
+            avisoStock('');
+            stockFicha.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            setTimeout(() => stockCantidad.focus(), 300);
+        }
+
+        function elegirTipoStock(tipo) {
+            tipoStock = tipo;
+            document.querySelectorAll('.stock-tipo').forEach(b => b.classList.toggle('activo', b.dataset.tipo === tipo));
+            const kilo = productoStock && productoStock.ventaPorPeso ? ' (kg)' : '';
+            document.getElementById('stock-etiqueta').textContent = tipo === 'ingreso' ? `Cantidad que llegó${kilo}` : `Cantidad real contada${kilo}`;
+            previsualizarStock();
+        }
+
+        function previsualizarStock() {
+            const res = document.getElementById('stock-resultado');
+            const cant = numeroStock(stockCantidad.value);
+            if (!productoStock || cant === null) { res.textContent = ''; return; }
+            const actual = numeroStock(productoStock.stock) || 0;
+            const nuevo = tipoStock === 'ingreso' ? actual + cant : cant;
+            res.textContent = 'Quedará con ' + textoStock(productoStock, redondear3(nuevo));
+        }
+
+        async function guardarStock() {
+            const prod = productoStock;
+            const cant = numeroStock(stockCantidad.value);
+            if (!prod) return;
+            if (cant === null || cant < 0) { avisoStock('Escribe una cantidad válida.', '#d32f2f'); return; }
+            const actual = numeroStock(prod.stock);
+            const btn = document.getElementById('btn-guardar-stock');
+            btn.disabled = true;
+            try {
+                let nuevo, cambio;
+                if (tipoStock === 'ingreso' && typeof prod.stock === 'number') {
+                    // suma directa en la base (no pisa ventas que la caja haga al mismo tiempo)
+                    await updateDoc(doc(db, "productos", prod.id), { stock: increment(cant) });
+                    nuevo = redondear3(prod.stock + cant);
+                    cambio = cant;
+                } else {
+                    nuevo = redondear3(tipoStock === 'ingreso' ? (actual || 0) + cant : cant);
+                    cambio = redondear3(nuevo - (actual || 0));
+                    await updateDoc(doc(db, "productos", prod.id), { stock: nuevo });
+                }
+                prod.stock = nuevo;
+                try {
+                    await addDoc(collection(db, "movimientosStock"), {
+                        ts: Date.now(), productoId: prod.id, nombre: prod.nombre, cambio,
+                        motivo: tipoStock, uid: auth.currentUser ? auth.currentUser.uid : '',
+                        usuario: auth.currentUser ? auth.currentUser.email : '', origen: 'admin-celular'
+                    });
+                } catch (e) { console.warn('Movimiento de stock no registrado:', e.code || e); }
+                registrarHistorial(tipoStock === 'ingreso' ? `STOCK +${cant}` : `STOCK = ${nuevo}`, prod.nombre);
+                limpiarCacheCliente();
+
+                recientesStock.unshift(`${prod.nombre}: ${tipoStock === 'ingreso' ? '+' + cant : 'ajustado a ' + nuevo} → ${textoStock(prod, nuevo)}`);
+                document.getElementById('stock-recientes').innerHTML = recientesStock.slice(0, 8).map(t => `<div>${t}</div>`).join('');
+                stockFicha.style.display = 'none';
+                productoStock = null;
+                avisoStock(`Guardado. ${prod.nombre} quedó con ${textoStock(prod, nuevo)}.`);
+                if (typeof reproducirBeep === 'function') reproducirBeep();
+            } catch (err) {
+                console.error(err);
+                avisoStock('No se pudo guardar el stock. Revisa tu conexión.', '#d32f2f');
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        stockBuscar.addEventListener('input', pintarResultadosStock);
+        stockResultados.addEventListener('click', (e) => {
+            const b = e.target.closest('.stock-opcion');
+            if (!b) return;
+            const prod = todosLosProductosAdmin.find(p => p.id === b.dataset.id);
+            if (prod) abrirFichaStock(prod);
+        });
+        document.querySelectorAll('.stock-tipo').forEach(b => b.addEventListener('click', () => elegirTipoStock(b.dataset.tipo)));
+        stockCantidad.addEventListener('input', previsualizarStock);
+        stockCantidad.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); guardarStock(); } });
+        document.getElementById('btn-guardar-stock').addEventListener('click', guardarStock);
+        document.getElementById('btn-cancelar-stock').addEventListener('click', () => {
+            stockFicha.style.display = 'none';
+            productoStock = null;
+            avisoStock('');
+        });
+
+        document.getElementById('btn-escanear-stock').addEventListener('click', () => {
+            modoEscaneoActual = "STOCK";
+            productoAsignandoActual = null;
+            scannerTitle.textContent = "Escanear producto para agregar stock";
+            scannerProductHeader.style.display = 'none';
+            scannerCodesSection.style.display = 'none';
+            scannerModal.style.display = 'flex';
+            iniciarCamaraEscaneo();
+        });
     </script>
 </body>
 </html>

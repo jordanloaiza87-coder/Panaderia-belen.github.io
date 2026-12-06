@@ -1937,6 +1937,26 @@ header::after {
     font-size: 14px;
 }
 
+/* ============ AGREGAR STOCK (ADMIN) ============ */
+.stock-resultados { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+.stock-opcion { display: flex; justify-content: space-between; align-items: center; gap: 10px; text-align: left; padding: 11px 14px; border-radius: 10px; border: 1.5px solid #b2dfdb; background: white; font-weight: 700; color: #004d40; cursor: pointer; font-size: 15px; }
+.stock-opcion small { color: #00796b; font-weight: 700; white-space: nowrap; }
+.stock-ficha { background: white; border: 2px solid #4db6ac; border-radius: 14px; padding: 14px; margin: 8px 0; animation: riseIn 0.3s var(--ease-out); }
+.stock-ficha-cabecera { display: flex; gap: 12px; align-items: center; margin-bottom: 12px; }
+.stock-ficha-cabecera img { width: 64px; height: 64px; object-fit: cover; border-radius: 10px; background: #f5f5f5; flex: none; }
+.stock-ficha-nombre { font-weight: 800; font-size: 1.1rem; color: var(--primary); }
+.stock-ficha-precio { font-weight: 800; color: var(--accent); }
+.stock-ficha-actual { font-weight: 700; color: #00695c; font-size: 0.95rem; margin-top: 2px; }
+.stock-tipos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+.stock-tipo { display: flex; flex-direction: column; align-items: center; padding: 10px; border-radius: 10px; border: 2px solid #b2dfdb; background: white; font-weight: 800; color: #00695c; cursor: pointer; font-size: 15px; }
+.stock-tipo small { font-weight: 600; color: #607d8b; font-size: 0.75rem; }
+.stock-tipo.activo { border-color: #00796b; background: #e0f2f1; }
+.stock-etiqueta { display: block; font-weight: 800; color: #004d40; margin-bottom: 6px; font-size: 0.95rem; }
+.stock-resultado { margin: 8px 0 12px; font-weight: 700; color: #00695c; min-height: 1.2em; }
+.stock-mensaje { margin: 10px 0 4px; font-weight: 700; min-height: 1.2em; }
+.stock-recientes { display: flex; flex-direction: column; gap: 4px; font-size: 0.88rem; color: #37474f; }
+.stock-recientes div { background: white; border-radius: 8px; padding: 6px 10px; border-left: 3px solid #26a69a; }
+
 /* ============ TARJETAS DE ADMIN ============ */
 .assign-grid {
     display: grid;
