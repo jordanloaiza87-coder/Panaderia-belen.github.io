@@ -90,6 +90,11 @@
                     <input type="text" id="prod-nombre" class="admin-input" placeholder="Nombre del producto (ej: Hallulla)" required>
                     <input type="text" id="prod-precio" class="admin-input" placeholder="Precio (escribe solo el número, ej: 1500)" required style="font-weight: bold; color: #e65100;">
                     <input type="text" id="prod-stock" class="admin-input" inputmode="decimal" placeholder="Stock: cantidad disponible (obligatorio)" title="Cantidad disponible del producto (en kilos si se vende por peso)." required style="font-weight: bold; color: #00695c;">
+                    <label style="flex: 1; min-width: 220px; display: flex; align-items: center; gap: 10px; background: white; border: 1.5px solid #e0d6cc; border-radius: 10px; padding: 10px 12px; font-weight: bold; color: #5d4037; cursor: pointer;">
+                        <input type="checkbox" id="prod-por-kilo" style="width: 20px; height: 20px; accent-color: #ef6c00;">
+                        Se vende por kilo (el precio y el stock son por kilo)
+                    </label>
+                    <input type="text" id="prod-plu" class="admin-input" inputmode="numeric" maxlength="6" placeholder="Código de balanza PLU (opcional)" title="Solo si usan balanza etiquetadora: el código del producto que imprime la balanza.">
                     <input type="text" id="prod-desc" class="admin-input" placeholder="Descripción breve" required>
 
                     <select id="prod-categoria" class="admin-input" required>
@@ -750,6 +755,9 @@
                 };
 
                 datosProducto.stock = Math.round(stockNumero * 1000) / 1000;
+                // Datos que usa la caja: venta por kilo y código de balanza
+                datosProducto.ventaPorPeso = document.getElementById('prod-por-kilo').checked;
+                datosProducto.plu = document.getElementById('prod-plu').value.replace(/[^0-9]/g, '');
 
                 // Si cambió el precio, se guarda la fecha para avisar a los empleados en el catálogo
                 if (idProductoEditando && precioSoloNumeros(precioConSimbolo) !== precioSoloNumeros(precioAnteriorEditando)) {
@@ -852,6 +860,8 @@
                         precioAnteriorEditando = data.precio;
                         document.getElementById('prod-desc').value = data.descripcion || '';
                         document.getElementById('prod-stock').value = (prodObj.stock === undefined || prodObj.stock === null) ? '' : prodObj.stock;
+                        document.getElementById('prod-por-kilo').checked = !!prodObj.ventaPorPeso;
+                        document.getElementById('prod-plu').value = prodObj.plu || '';
                         document.getElementById('prod-categoria').value = data.categoria;
 
                         urlImagenActual = data.imagen;
@@ -1310,6 +1320,7 @@
             });
         }
         soloNumeros(document.getElementById('prod-stock'), true);
+        soloNumeros(document.getElementById('prod-plu'), false);
         soloNumeros(document.getElementById('stock-cantidad'), true);
 
         // ==========================================
