@@ -89,7 +89,7 @@
                 <form id="form-producto" style="display: flex; flex-wrap: wrap; gap: 12px;">
                     <input type="text" id="prod-nombre" class="admin-input" placeholder="Nombre del producto (ej: Hallulla)" required>
                     <input type="text" id="prod-precio" class="admin-input" placeholder="Precio (escribe solo el número, ej: 1500)" required style="font-weight: bold; color: #e65100;">
-                    <input type="text" id="prod-stock" class="admin-input" inputmode="decimal" placeholder="Stock: cantidad disponible (opcional)" title="Cantidad disponible. Si lo dejas vacío, el producto no lleva control de stock." style="font-weight: bold; color: #00695c;">
+                    <input type="text" id="prod-stock" class="admin-input" inputmode="decimal" placeholder="Stock: cantidad disponible (obligatorio)" title="Cantidad disponible del producto (en kilos si se vende por peso)." required style="font-weight: bold; color: #00695c;">
                     <input type="text" id="prod-desc" class="admin-input" placeholder="Descripción breve" required>
 
                     <select id="prod-categoria" class="admin-input" required>
@@ -701,6 +701,15 @@
                 return;
             }
 
+            // Stock obligatorio (mismo campo que usa el punto de venta)
+            const stockTexto = document.getElementById('prod-stock').value.trim().replace(',', '.');
+            const stockNumero = Number(stockTexto);
+            if (stockTexto === '' || !Number.isFinite(stockNumero) || stockNumero < 0) {
+                alert("Es obligatorio indicar el stock del producto (por ejemplo 12, o 2.5 si se vende por kilo).");
+                document.getElementById('prod-stock').focus();
+                return;
+            }
+
             try { await auth.currentUser.reload(); } catch (error) {
                 alert("Tu cuenta ha sido desactivada o eliminada.");
                 signOut(auth); return;
@@ -740,18 +749,7 @@
                     codigos: codigosFormularioActual
                 };
 
-                // Stock (mismo campo que usa el punto de venta). Vacío = no se toca.
-                const stockTexto = document.getElementById('prod-stock').value.trim().replace(',', '.');
-                if (stockTexto !== '') {
-                    const stockNumero = Number(stockTexto);
-                    if (!Number.isFinite(stockNumero) || stockNumero < 0) {
-                        alert("El stock debe ser un número (por ejemplo 12 o 2.5).");
-                        btnGuardarForm.disabled = false;
-                        btnGuardarForm.innerText = idProductoEditando ? "Actualizar Producto" : "Guardar Producto";
-                        return;
-                    }
-                    datosProducto.stock = Math.round(stockNumero * 1000) / 1000;
-                }
+                datosProducto.stock = Math.round(stockNumero * 1000) / 1000;
 
                 // Si cambió el precio, se guarda la fecha para avisar a los empleados en el catálogo
                 if (idProductoEditando && precioSoloNumeros(precioConSimbolo) !== precioSoloNumeros(precioAnteriorEditando)) {
