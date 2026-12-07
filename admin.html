@@ -21,6 +21,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="theme-color" content="#ef6c00">
 
+    <link href="https://fonts.googleapis.com/css2?family=Lobster&text=Bel%C3%A9n&display=block" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
     <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
     <style>
@@ -51,6 +52,7 @@
     </style>
 </head>
 <body>
+    <script src="splash.js" data-sub="Abriendo la administración"></script>
     <header>
         <div class="header-brand">
             <img src="imagen/apple-touch-icon.png" alt="Logo Belén" class="logo-header">
@@ -463,6 +465,7 @@
         btnLogout.addEventListener('click', () => signOut(auth));
 
         onAuthStateChanged(auth, (user) => {
+            if (window.ocultarSplash) window.ocultarSplash();
             if (user) {
                 loginSection.style.display = 'none';
                 panelAdmin.style.display = 'block';
