@@ -368,8 +368,10 @@
             return limpio ? `$${limpio}` : "";
         }
 
+        // Precio: solo números y el símbolo $ se pone solo adelante
         inputPrecio.addEventListener('input', (e) => {
-            e.target.value = asegurarSimboloPrecio(e.target.value);
+            const numeros = e.target.value.replace(/[^0-9]/g, '');
+            e.target.value = numeros ? '$' + numeros : '';
         });
 
         function obtenerUrlOptimizada(url, ancho = 400) {
@@ -1350,7 +1352,6 @@
             });
         }
         soloNumeros(document.getElementById('prod-stock'), true);
-        soloNumeros(document.getElementById('prod-precio'), false);
 
         // Kilos: como máximo 99 kg. Si escribes un tercer número, el punto decimal se pone solo (125 -> 12.5)
         const MAX_KILOS = 99.999;
